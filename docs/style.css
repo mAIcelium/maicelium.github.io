@@ -219,3 +219,72 @@ select{font:inherit;margin-top:.65rem;display:block;width:100%;color:#eaf6ff;bac
  #pins,.art{top:26%;width:61svh}
 }
 @media(orientation:landscape) and (max-height:590px){.rail{top:50%}}
+/* Reusable Hyphae */
+#reactivacion{--a:#ffcb7c}
+#reactivacion .actions{margin-top:1.75rem}
+#reactivacion p{max-width:27em}
+#memoria h2,#reactivacion h2{font-size:clamp(2.4rem,4.14vw,5.55rem)}
+.simLabel{display:flex;justify-content:space-between;align-items:center;gap:.45rem}
+#openRegistry{display:flex;gap:.5em;align-items:center;color:var(--a);font-size:.94rem;min-height:32px}
+#openRegistry b{display:grid;place-items:center;min-width:1.62em;height:1.62em;border-radius:20px;background:#1a3b3b}
+#openRegistry:hover span,#clearRegistry:hover{text-decoration:underline;text-underline-offset:4px}
+#registry{position:fixed;max-height:88dvh;overflow:auto;width:min(91vw,525px);padding:clamp(23px,4.3vw,43px);border:1px solid #52859c73;background:linear-gradient(137deg,#0d2430,#051118);box-shadow:0 40px 120px #0007;border-radius:22px}
+#registry .kicker{font-size:.8rem;margin-right:2rem}
+#registry h2{font-size:clamp(1.82rem,4vw,2.7rem);margin:.5em 0;letter-spacing:-.05em}
+#registry p{font-size:1.025rem;line-height:1.45}
+#shelf{list-style:none;padding:0;margin:1.1rem 0 0}
+#shelf li{display:flex;align-items:center;gap:.95rem;padding:.77rem 0;border-top:1px solid #c1e1ea24}
+#shelf img{width:3.1rem;mask-image:radial-gradient(black 30%,transparent 71%);mix-blend-mode:screen}
+#shelf strong{font-size:1.08rem;display:block;color:#ffca7e}
+#shelf span{display:block;color:#c1d5dc;font-size:.94rem;margin-top:.18rem}
+#clearRegistry{font-size:.94rem;color:#c2d4d8;margin-top:1.2rem;min-height:2rem}
+#simulador .example b{line-height:1.45}
+#simulador .example{padding-left:1rem}
+#simulador .primary{white-space:nowrap}
+@media(max-width:800px),(max-aspect-ratio:1/1){
+ #memoria h2,#reactivacion h2{font-size:clamp(1.75rem,min(8.35vw,5.35svh),3.7rem)}
+ #reactivacion .actions{margin-top:1.7svh}
+ #reactivacion .primary{padding-block:.82rem}
+ #openRegistry{font-size:.88rem}
+ #simulador .controls{gap:.93rem}
+ #simulador .example{min-height:6.25em}
+ #simulador select{margin-top:.25rem}
+ #simulador .kicker{display:none}
+}
+@media(max-height:705px) and (orientation:portrait){
+ #reactivacion .words,#memoria .words{top:64%}
+ #reactivacion .actions{margin-top:.85rem}
+ #simulador .example{min-height:5.7em;font-size:.92rem}
+ #simulador .words{top:64%}
+ #simulador .controls button{font-size:.86rem}
+ #simulador .simLabel label{font-size:.9rem}
+ #reactivacion p{font-size:.95rem}
+ .rail a{height:20px}
+}
+@media(max-height:600px) and (orientation:portrait){
+ #reactivacion .kicker,#memoria .kicker,#simulador h2{display:none}
+ #memoria td,#memoria th{padding-block:.3em}
+ #reactivacion .actions{margin-top:9px}
+ #reactivacion .example{margin-top:8px}
+ #reactivacion .primary{padding-block:.65rem}
+}
+@media(orientation:landscape) and (max-height:590px){
+ #memoria h2,#reactivacion h2{font-size:6.25vh}
+ #reactivacion .actions{margin-top:.7rem;font-size:.9rem}
+ #reactivacion .primary{padding:.69em 1.18em}
+ #reactivacion .kicker,#memoria .kicker{display:none}
+ #simulador .simLabel label{display:block;font-size:.9rem}
+ #simulador .simLabel{margin-bottom:0}
+ #simulador .example{min-height:4.6em}
+ .rail a{height:min(27px,8vh)}
+}
+#reactivacion .example b{text-transform:none}
+@media(min-width:801px) and (min-aspect-ratio:1/1){
+ :root:has(#reactivacion:not([inert])) .landscape:after{background:linear-gradient(90deg,transparent 23%,#020b10a6 44%,transparent 55%),linear-gradient(#030b1077,transparent 16%,transparent 83%,#02090f99)}
+ #reactivacion p{max-width:24em}
+}
+@media(max-width:440px){
+ #memoria th{font-size:.77rem;letter-spacing:.055em}
+ #memoria th+th,#memoria td+td{padding-left:.54rem;white-space:nowrap}
+ #memoria table{font-size:.91rem}
+}

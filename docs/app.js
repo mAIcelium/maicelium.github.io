@@ -11,8 +11,8 @@ const rail=sections.map((s,i)=>{
  link.append(document.createElement('span')); $('.rail').append(link);return link;
 });
 function labels(){
- rail.forEach((a,i)=>a.firstChild.textContent=i===0?menuLinks[0].textContent:i===7?menuLinks[2].textContent:sections[i].querySelector('h2').textContent);
- const last=active===7;
+ rail.forEach((a,i)=>a.ariaLabel=a.firstChild.textContent=i===0?menuLinks[0].textContent:i===simIndex?menuLinks[2].textContent:sections[i].querySelector('h2').textContent);
+ const last=active===simIndex;
  $('.hint').href='#'+sections[last?0:active+1].id;
  $('#hintText').textContent=last?(en?'Back to the start':'Volver al inicio'):active===0?(en?'Scroll to explore':'Desplázate para explorar'):(en?'Keep scrolling':'Seguir explorando');
  $('#soundText').textContent=track.paused?(en?'Enable sound':'Activar sonido'):(en?'Mute sound':'Silenciar');
@@ -28,6 +28,14 @@ const labs={
  fix:['Consultar la tarifa antes de BEGIN y repetir la carga original.','Fetch the quote before BEGIN and replay the original load.'],
  result:['La latencia P95 baja de 2.400 a 135 ms y los errores HTTP 500 pasan del 12 % al 0 %.','P95 falls from 2,400 to 135 ms. HTTP 500 errors drop from 12% to 0%.'],
  checks:[['La latencia P95 pasa de 120 a 2.400 ms y el 12 % de las peticiones falla con HTTP 500.','P95 rises from 120 to 2,400 ms. 12% of requests fail with HTTP 500.'],['El último cambio incluye una consulta de tarifa de envío en la transacción.','The latest change adds a shipping quote lookup to the transaction.'],['Los pods están listos. CPU y memoria permanecen estables.','All pods are ready. CPU and memory are stable.']]
+ },
+ invoice:{
+ role:['PostgreSQL','PostgreSQL'],tools:['PostgreSQL','Grafana'],
+ clue:['GET /invoices agota las conexiones. Una consulta lee la tabla de facturas completa.','GET /invoices exhausts the pool. A query scans the entire invoices table.'],
+ cause:['Falta un índice en invoices.customer_id. Cada búsqueda recorre toda la tabla.','An index on invoices.customer_id is missing. Each search scans the entire table.'],
+ fix:['Crear el índice en un entorno aislado y repetir las consultas con la misma carga.','Build the index in a sandbox and replay the same queries under the same load.'],
+ result:['Con el índice, el plan de ejecución evita el recorrido completo. La prueba libera las conexiones a tiempo.','With the index, the query plan avoids a full scan. The test releases connections in time.'],
+ checks:[['La espera para obtener una conexión se dispara en la API de facturación.','Waiting times for billing connections spike.'],['El filtro de facturas por cliente se ejecuta en cada petición.','Each request filters invoices by customer.'],['La base de datos mantiene la misma capacidad.','Database capacity is unchanged.']]
  },
  redis:{
  role:['Caché','Cache'],tools:['Redis','Grafana'],
@@ -54,6 +62,84 @@ const roles=[
 let phase=0,running=false,elapsed=0,stamp=0;
 const clock=[0,2.4,5.6,9.3,12.6,16];
 const langOf=pair=>pair[Number(en)];
+const simIndex=sections.length-1,registry=$('#registry');
+const profileNames={sql:labs.sql.role,redis:labs.redis.role,cpu:labs.cpu.role,validation:['Validación','Validation']};
+const serviceNames={sql:['Pedidos','Orders'],invoice:['Facturación','Billing'],redis:['Catálogo','Catalog'],cpu:['Worker','Worker']};
+const storageKey='maicelium.simulator.hyphae.v1';
+const saved=new Map();
+let remembered=true;
+try{
+ const fromStorage=JSON.parse(localStorage.getItem(storageKey)||'{}');
+ for(const key of Object.keys(profileNames)){
+  const item=fromStorage?.[key];
+  if(item && Number.isSafeInteger(item.runs) && item.runs>0 && Object.hasOwn(labs,item.origin))
+   saved.set(key,{runs:item.runs,origin:item.origin});
+ }
+}catch{remembered=false}
+function saveRegistry(){
+ try{localStorage.setItem(storageKey,JSON.stringify(Object.fromEntries(saved)));remembered=true}
+ catch{remembered=false}
+}
+function saveProfile(id,origin){
+ const prior=saved.get(id);
+ saved.set(id,{runs:(prior?.runs||0)+1,origin:prior?.origin||origin});
+}
+function capabilities(){return [scenario.value==='invoice'?'sql':scenario.value,'validation']}
+let reused=capabilities().map(k=>saved.has(k)),recorded=false;
+function newRun(){
+ reused=capabilities().map(k=>saved.has(k));
+ recorded=false;
+}
+function finishRun(){
+ if(recorded)return;
+ for(const id of capabilities())saveProfile(id,scenario.value);
+ recorded=true;
+ saveRegistry();
+}
+function openRegistry(){
+ $('#closeRegistry').ariaLabel=tr('Cerrar','Close');
+ $('#clearRegistry').hidden=!saved.size;
+ $('#regMessage').textContent=!saved.size?
+  tr('Completa una simulación para registrar las Hyphae. El Core podrá reactivarlas en otros casos.','Finish a simulation to register Hyphae. The Core can then reactivate them for other cases.'):
+  remembered?tr('El Core puede reactivar estas Hyphae en otras incidencias. La demo recuerda el registro en este navegador.','The Core can reactivate these Hyphae for other incidents. This demo remembers the registry in this browser.'):
+  tr('Las Hyphae estarán disponibles mientras mantengas abierta esta página.','These Hyphae remain available while this page is open.');
+ $('#shelf').replaceChildren(...Array.from(saved,([id,info])=>{
+  const li=document.createElement('li'),img=document.createElement('img'),desc=document.createElement('div'),title=document.createElement('strong'),meta=document.createElement('span');
+  img.alt='';img.src='icons/orb2.webp';
+  title.textContent=langOf(profileNames[id]);
+  const count=info.runs===1?tr('1 uso','1 use'):info.runs+tr(' usos',' uses');
+  meta.textContent=tr('Origen · ','Origin · ')+langOf(serviceNames[info.origin])+'  /  '+count;
+  desc.append(title,meta);li.append(img,desc);return li;
+ }));
+ registry.showModal();
+}
+$('#openRegistry').onclick=openRegistry;
+$('#closeRegistry').onclick=()=>registry.close();
+registry.onclose=()=>{stamp=performance.now();schedule()};
+$('#clearRegistry').onclick=()=>{
+ saved.clear();saveRegistry();registry.close();newRun();jump(0,false);
+};
+let enteredStory=0,alreadyTried=false;
+function fromStory(play){
+ // Continue from the guided orders case without counting it again.
+ alreadyTried=true;
+ let changed=false;
+ for(const id of ['sql','validation'])if(!saved.has(id)){saveProfile(id,'sql');changed=true}
+ if(changed)saveRegistry();
+ scenario.value='invoice';newRun();jump(play?1:0,play);
+}
+$('#tryAgain').onclick=()=>fromStory(true);
+function statusFor(id){
+ if(id<3)return tr('Hypha activa','Active Hypha');
+ if(active===6)return tr('En reposo · Disponible para la red','Idle · Available to the network');
+ if(active===7)return tr('Hypha reactivada · Origen en pedidos','Reactivated Hypha · From orders');
+ if(active===simIndex){
+  if(phase===5)return tr('En reposo · Disponible para la red','Idle · Available to the network');
+  if(reused[id-3])return tr('Hypha reactivada','Reactivated Hypha');
+ }
+ return tr('Hypha emergente','Emergent Hypha');
+}
+
 function record(id,lab){
  if(id<3)return [...roles[id],lab.checks[id]];
  if(id===3)return [lab.role,lab.tools,['Cruza las señales del Substrate con su telemetría para aislar la causa.','Match Substrate signals against telemetry to isolate the cause.'],lab.cause];
@@ -64,7 +150,7 @@ function inspect(id,lab){
  inspector.style.setProperty('--a',id<3?'#8bcbff':'#ffbf6a');
  $('#job').textContent=langOf(title);$('#goal').textContent=langOf(goal);
  $('#finding').textContent=langOf(detail);
- $('#status').textContent=id<3?tr('Hypha activa','Active Hypha'):tr('Hypha emergente','Emergent Hypha');
+ $('#status').textContent=statusFor(id);
  $('#connectors').replaceChildren(...tools.map(s=>{
   const wrap=document.createElement('span'),img=document.createElement('img');
   img.alt='';img.src='icons/'+(s==='Redis'?'postgresql':s.toLowerCase())+'.svg';
@@ -105,29 +191,38 @@ function showNodes(){
  if(active===2){pin(0,29.65,33.15,labs.sql);pin(1,50,75.65,labs.sql);pin(2,70.35,33.15,labs.sql)}
  if(active===4)pin(3,50,50,labs.sql);
  if(active===5){pin(3,34.4,42.3,labs.sql);pin(4,64.9,56.2,labs.sql)}
- if(active===7){
+ if(active===6){pin(3,34.03,38.33,labs.sql);pin(4,65.97,38.33,labs.sql)}
+ if(active===7){pin(3,31.18,51.48,labs.invoice);pin(4,68.82,51.48,labs.invoice)}
+ if(active===simIndex){
   pins.append(map);
   if(phase===1||phase===2)for(let i=0;i<3;i++)pin(i,...matrix[i],labs[scenario.value]);
-  if(phase===3||phase===4)pin(3,...matrix[3],labs[scenario.value]);
-  if(phase===4)pin(4,...matrix[4],labs[scenario.value]);
+  if(phase>=3)pin(3,...matrix[3],labs[scenario.value]);
+  if(phase>=4)pin(4,...matrix[4],labs[scenario.value]);
  }
 }
 function stages(){
- const l=labs[scenario.value];
+ const l=labs[scenario.value],count=reused.filter(Boolean).length;
+ const kind=i=>reused[i]?tr('Hypha reactivada · ','Reactivated Hypha · '):tr('Nueva Hypha · ','New Hypha · ');
+ const outcome=count===2?tr('2 reutilizadas · 0 nuevas','2 reused · 0 new'):count===1?tr('1 reutilizada · 1 nueva','1 reused · 1 new'):tr('2 nuevas · Ambas disponibles','2 new · Both available');
+ const idle=count===2?tr('El Core ya tiene las dos Hyphae para esta alerta. Simúlala para verlas volver.','The Core has both Hyphae for this alert. Run it to see them return.'):
+ count===1?tr('Una de las dos Hyphae ya está disponible. La red creará la que falta.','One of the two Hyphae is available. The network will create the other.'):
+ tr('Activa una alerta para descubrir qué especialistas necesita la red.','Trigger an alert to see which specialists the network needs.');
  return [
- [tr('Core en espera','Core standing by'),tr('Activa una alerta para descubrir qué especialistas necesita la red.','Trigger an alert to see which specialists the network needs.')],
+ [tr('Core en espera','Core standing by'),idle],
  [tr('Investigación en paralelo','Parallel investigation'),tr('Tres Hyphae revisan métricas, código e infraestructura. Selecciona un nodo para inspeccionarlo.','Three Hyphae check metrics, code and infrastructure. Select a node to inspect it.')],
  [tr('Substrate · Evidencias','Substrate · Evidence'),langOf(l.clue)],
- [tr('Nueva Hypha · ','New Hypha · ')+langOf(l.role),langOf(l.cause)],
- [tr('Nueva Hypha · Validación','New Hypha · Validation'),langOf(l.fix)],
- [tr('Prueba simulada · Memoria guardada','Simulated test · Memory saved'),langOf(l.result)]
+ [kind(0)+langOf(l.role),langOf(l.cause)],
+ [kind(1)+tr('Validación','Validation'),langOf(l.fix)],
+ [outcome,langOf(l.result)]
  ];
 }
 function simulate(){
  const data=stages();
  $('#stage').textContent=data[phase][0];$('#event').textContent=data[phase][1];
- runBtn.textContent=running?tr('Pausar','Pause'):phase===0?tr('Simular incidencia','Run simulation'):phase===5?tr('Repetir','Replay'):tr('Continuar','Resume');
- skipBtn.textContent=phase===5?tr('Reiniciar','Reset'):tr('Ver resultado','See result');
+ $('#total').textContent=saved.size;
+ const nextCase=scenario.value==='sql'?'invoice':'sql';
+ runBtn.textContent=running?tr('Pausar','Pause'):phase===0?tr('Simular incidencia','Run simulation'):phase===5?tr('Probar ','Try ')+langOf(serviceNames[nextCase]).toLocaleLowerCase():tr('Continuar','Resume');
+ skipBtn.textContent=phase===5?tr('Repetir','Replay'):tr('Ver resultado','See result');
  $('#progress').replaceChildren(...data.map(([label],i)=>{
   const b=document.createElement('button');b.title=label;b.ariaLabel=label;
   if(i<=phase)b.className='done';if(i===phase)b.setAttribute('aria-current','step');
@@ -135,16 +230,19 @@ function simulate(){
  }));
 }
 function jump(i,auto){
- phase=i;elapsed=clock[i];running=auto&&phase<5;stamp=performance.now();simulate();showNodes();schedule();
+ phase=i;elapsed=clock[i];running=auto&&phase<5;stamp=performance.now();
+ if(i===5)finishRun();
+ simulate();showNodes();schedule();
 }
-scenario.onchange=()=>jump(0,false);
+scenario.onchange=()=>{newRun();jump(0,false)};
 runBtn.onclick=()=>{
- if(phase===0||phase===5)jump(1,true);
+ if(phase===5){scenario.value=scenario.value==='sql'?'invoice':'sql';newRun();jump(1,true)}
+ else if(phase===0){newRun();jump(1,true)}
  else{running=!running;stamp=performance.now();simulate();schedule()}
 };
-skipBtn.onclick=()=>jump(phase===5?0:5,false);
+skipBtn.onclick=()=>{if(phase===5){newRun();jump(1,true)}else jump(5,false)};
 function renderSimulation(now){
- if(running&&!inspector.open){
+ if(running&&!inspector.open&&!registry.open){
   elapsed+=Math.max(0,Math.min(110,now-stamp))*.001;
   if(elapsed>=clock[phase+1])jump(phase+1,true);
  }
@@ -172,15 +270,32 @@ function renderSimulation(now){
   pen.globalAlpha=.97;pen.fillStyle=color;pen.beginPath();pen.arc(x+dx*u,y+dy*u,5,0,Math.PI*2);pen.fill();
   pen.globalAlpha=1
  }
- if(phase===0){orb(0,core,226);return}
- if(phase===5){edge(core,mem,'#e1ccff');orb(4,core,167);orb(3,mem,132);return}
+ function resting(i){
+  const [x,y]=P[i];
+  pen.save();pen.strokeStyle='#ffcb74';pen.lineWidth=1.6;
+  for(let k=0;k<2;k++){
+   pen.globalAlpha=.6-k*.28;pen.beginPath();
+   pen.arc(x,y,70+11*k+Math.sin(t*1.6+i)*3,0,Math.PI*2);pen.stroke();
+  }
+  pen.globalAlpha=.74;orb(2,P[i],86);pen.restore();
+ }
+ if(phase===0||phase===5){
+  const done=phase===5;
+  for(let i=3;i<5;i++)if(done||reused[i-3]){
+   edge(core,P[i],'#daa557');resting(i);
+  }
+  orb(0,core,done||reused.some(Boolean)?158:226);
+  if(done){edge(core,mem,'#bea6ff');orb(3,mem,107)}
+  return;
+ }
  if(phase<=2){
   for(let i=0;i<3;i++){const u=phase===1?age*2.7-i*.47:1.9;edge(core,P[i],'#64a4ff',u);orb(1,P[i],131,u-.47)}
   if(phase===2){edge(P[0],P[2],'#bb74ff');edge(P[1],P[2],'#bb74ff');orb(3,core,135)}
  }else{
   edge(core,P[3],'#ffb554');edge(core,mem,'#af71fc');orb(3,mem,93);
-  orb(2,P[3],158,phase===3?age*1.35:1);edge(mem,P[3],'#b791ff');
-  if(phase===4){edge(P[3],P[4],'#ffc46c',age*2);orb(2,P[4],148,age*1.48);edge(P[4],core,'#5fffd5')}
+  orb(2,P[3],158,phase===3?(reused[0] ? .55 : 0)+age*1.35:1);edge(mem,P[3],'#b791ff');
+  if(phase===3&&reused[1])resting(4);
+  if(phase===4){edge(P[3],P[4],'#ffc46c',age*2);orb(2,P[4],148,(reused[1] ? .55 : 0)+age*1.48);edge(P[4],core,'#5fffd5')}
  }
  orb(0,core,109);
 }
@@ -207,15 +322,15 @@ document.addEventListener('click',ev=>{
  ev.preventDefault();go(sections.indexOf($(a.hash)));
 });
 function go(index){
- const dest=sections[cap(index,0,7)];
+ const dest=sections[cap(index,0,simIndex)];
  if(!dest)return;
  history.replaceState(null,'','#'+dest.id);
  dest.scrollIntoView({behavior:reduce.matches?'instant':'smooth'});
 }
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape')toggleMenu(false);
- if(modal.open||inspector.open||e.target.matches('input,video,select')||e.ctrlKey||e.altKey||e.metaKey)return;
- const keys={ArrowDown:active+1,ArrowUp:active-1,PageDown:active+1,PageUp:active-1,Home:0,End:7};
+ if(modal.open||registry.open||inspector.open||e.target.matches('input,video,select')||e.ctrlKey||e.altKey||e.metaKey)return;
+ const keys={ArrowDown:active+1,ArrowUp:active-1,PageDown:active+1,PageUp:active-1,Home:0,End:simIndex};
  if(Object.hasOwn(keys,e.key)){e.preventDefault();go(keys[e.key])}
 });
 track.onplay=track.onpause=labels;
@@ -232,7 +347,7 @@ $('#close').onclick=()=>modal.close();
 const scene=$('#scene'),ctx=scene.getContext('2d',{alpha:false});
 const frameMap=new Map(),fetching=new Set(),LOOP=24;
 let want=0,painted=-1,dirty=true;
-const stills=[0,24,48,72,96,120,144];
+const stills=[0,24,48,72,96,120,144,168];
 function queue(){
  const n=Math.round(want);
  let q=[n,Math.round(n/24)*24];
@@ -243,7 +358,7 @@ function queue(){
  }
  for(const i of q){
   if(fetching.size>=5)return;
-  if(i<0||i>144||frameMap.has(i)||fetching.has(i))continue;
+  if(i<0||i>168||frameMap.has(i)||fetching.has(i))continue;
   const pic=new Image();fetching.add(i);
   pic.decoding='async';
   pic.onload=()=>{
@@ -290,11 +405,17 @@ function sparkle(t){
  brush.globalAlpha=1;
 }
 function update(){
- const idx=cap(Math.round(position),0,7);
+ const idx=cap(Math.round(position),0,simIndex);
  if(idx!==active){
+  if(idx===7)enteredStory=performance.now();
+  if(idx===simIndex){
+   stamp=performance.now();
+   if(active===7&&!alreadyTried&&phase===0&&stamp-enteredStory>1200)fromStory(false);
+   alreadyTried=true;
+  }
   active=idx;
   sections.forEach((s,i)=>{s.inert=i!==idx;rail[i].toggleAttribute('aria-current',i===idx);if(i===idx)rail[i].setAttribute('aria-current','step')});
-  menuLinks.forEach((a,j)=>{if(j===(idx===0?0:idx===7?2:1))a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')});
+  menuLinks.forEach((a,j)=>{if(j===(idx===0?0:idx===simIndex?2:1))a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')});
   labels();showNodes();
  }
  words.forEach((el,i)=>{
@@ -303,10 +424,10 @@ function update(){
   el.style.setProperty('--shift',(reduce.matches?0:d*Math.min(h*.26,218))+'px');
  });
  const pos=reduce.matches?idx:position;
- want=Math.min(6,pos)*LOOP;
+ want=Math.min(7,pos)*LOOP;
  $('#pins').style.opacity=cap((.46-Math.abs(position-idx))/.23,0,1);
  $('#pins').style.visibility=Math.abs(position-idx)>.42?'hidden':'visible';
- scene.style.opacity=1-.92*cap((pos-6.02)/.77,0,1);
+ scene.style.opacity=1-.92*cap((pos-7.02)/.77,0,1);
  queue();
 }
 function schedule(){if(!renderID)renderID=requestAnimationFrame(loop)}
@@ -321,7 +442,7 @@ function loop(now){
   if(Math.abs(raw-position)<.001)position=raw;
   if(position!==before||step===0){update();step++}
   if(dirty||painted!==want)drawScene();
-  if(active===7)renderSimulation(now);
+  if(active===simIndex)renderSimulation(now);
   if(!reduce.matches){
    driftX+=(mx-driftX)*.065;driftY+=(my-driftY)*.065;
    scene.style.transform='translate3d('+driftX.toFixed(2)+'px,'+(driftY+Math.sin(now*.001)*3).toFixed(2)+'px,0)';
@@ -330,7 +451,7 @@ function loop(now){
  }
  if(!reduce.matches||running)schedule();
 }
-function onScroll(){raw=cap(scrollY/viewH,0,7);schedule()}
+function onScroll(){raw=cap(scrollY/viewH,0,simIndex);schedule()}
 function size(){
  w=innerWidth;h=innerHeight;const dpr=Math.min(devicePixelRatio,1.5);
  air.width=w*dpr;air.height=h*dpr;brush.scale(dpr,dpr);
@@ -347,7 +468,7 @@ let idle,held=false;
 function settle(){
  clearTimeout(idle);
  idle=setTimeout(()=>{
-  if(!held&&!inspector.open&&!modal.open&&Math.abs(raw-Math.round(raw))>.025)
+  if(!held&&!registry.open&&!inspector.open&&!modal.open&&Math.abs(raw-Math.round(raw))>.025)
    sections[Math.round(raw)].scrollIntoView({behavior:reduce.matches?'instant':'smooth'});
  },330);
 }

@@ -32,8 +32,8 @@
   <div class="words">
    <div class="kicker" data-en="Emergent Hyphae">Hyphae emergentes</div>
    <h1>m<span class="ai">AI</span>celium</h1>
-   <p data-en="An API slows down after a release. Follow a network of AI agents as it creates two new specialists to find out why.">Una API se ralentiza tras un despliegue. Sigue a la red de agentes de IA mientras crea dos especialistas para investigar la causa.</p>
-   <div class="actions"><a class="primary" href="#core" data-en="Follow the alert">Seguir la alerta</a><button id="play"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14.8" fill="none" stroke="currentColor" stroke-width="1.25"/><path d="M13 10.6 22 16l-9 5.4Z" fill="currentColor"/></svg><span data-en="Watch demo">Ver demo</span><small>1:25</small></button></div>
+   <p data-en="An API slows down after a release. See how a network of AI agents creates two specialists and calls on them again.">Una API se ralentiza tras un despliegue. Descubre cómo la red de agentes de IA crea dos especialistas y vuelve a recurrir a ellos.</p>
+   <div class="actions"><a class="primary" href="#core" data-en="Follow the alert">Seguir la alerta</a><button id="play"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14.8" fill="none" stroke="currentColor" stroke-width="1.25"/><path d="M13 10.6 22 16l-9 5.4Z" fill="currentColor"/></svg><span data-en="Watch demo">Ver demo</span><small>1:40</small></button></div>
   </div>
  </section>
  <section id="core">
@@ -65,7 +65,7 @@
   <div class="words">
    <div class="kicker" data-en="Emergent Hypha  /  PostgreSQL">Hypha emergente  /  PostgreSQL</div>
    <h2 data-en="A new specialist">Nace una Hypha</h2>
-   <p data-en="The network creates a temporary SQL specialist. It matches traces to sessions and spots an HTTP call to fetch a shipping quote while a transaction is open.">La red crea un especialista temporal en SQL. Al cruzar trazas y sesiones, descubre que cada pedido consulta la tarifa de envío por HTTP con la transacción abierta.</p>
+   <p data-en="The network creates a SQL specialist. It matches traces to sessions and spots an HTTP call to fetch a shipping quote while a transaction is open.">La red crea un especialista en SQL. Al cruzar trazas y sesiones, descubre que cada pedido consulta la tarifa de envío por HTTP con la transacción abierta.</p>
    <div class="sequence"><span>BEGIN</span><span class="bad">HTTP</span><span>INSERT</span><span>COMMIT</span></div>
    <div class="detail" data-en="The database connection stays busy until the shipping API replies.">La conexión sigue ocupada hasta que contesta la API de envíos.</div>
   </div>
@@ -74,7 +74,7 @@
   <div class="words">
    <div class="kicker" data-en="Emergent Hypha  /  Validation">Hypha emergente  /  Validación</div>
    <h2 data-en="A safe test">Prueba aislada</h2>
-   <p data-en="A second temporary agent moves the quote request before BEGIN and replays the same load in a sandbox. Production is untouched.">Un segundo agente temporal consulta la tarifa antes de abrir la transacción. Reproduce la misma carga en un entorno aislado sin tocar producción.</p>
+   <p data-en="A second agent moves the quote request before BEGIN and replays the same load in a sandbox. Production is untouched.">Un segundo agente consulta la tarifa antes de abrir la transacción. Reproduce la misma carga en un entorno aislado sin tocar producción.</p>
    <div class="sequence"><span class="good">HTTP</span><span>BEGIN</span><span>INSERT</span><span>COMMIT</span></div>
    <div class="detail" data-en="The connection is only in use while writing the order.">La conexión solo se usa para guardar el pedido.</div>
   </div>
@@ -82,8 +82,8 @@
  <section id="memoria">
   <div class="words">
    <div class="kicker" data-en="Substrate  /  Simulated results">Substrate  /  Resultados simulados</div>
-   <h2 data-en="What remains">Queda la memoria</h2>
-   <p data-en="The temporary agents dissolve. The network stores the cause, the proposed fix and the test results for the next incident.">Las dos Hyphae temporales se disuelven. La red guarda la causa, la propuesta y los resultados de la prueba para futuras incidencias.</p>
+   <h2 data-en="Ready for reuse">Quedan disponibles</h2>
+   <p data-en="Substrate stores the findings. The Core registers both Hyphae. They go idle until another agent needs them.">Substrate guarda el diagnóstico. El Core registra las dos Hyphae, que quedan en reposo hasta que otro agente las necesite.</p>
    <table><thead><tr><th data-en="Metric">Métrica</th><th data-en="Before">Antes</th><th>Sandbox</th></tr></thead><tbody>
     <tr><td data-en="P95 latency">Latencia P95</td><td data-en="2,400 ms">2.400 ms</td><td>135 ms</td></tr>
     <tr><td data-en="Mean pool usage">Ocupación media</td><td>100 %</td><td>23 %</td></tr>
@@ -91,13 +91,24 @@
    </tbody></table>
   </div>
  </section>
+ <section id="reactivacion">
+  <div class="words">
+   <div class="kicker" data-en="One day later  /  Billing">Un día después  /  Facturación</div>
+   <h2 data-en="The same Hyphae return">Vuelven las mismas Hyphae</h2>
+   <p data-en="The billing API runs out of connections. The Core reactivates both specialists. This time PostgreSQL spots a missing index. Validation tests it in a sandbox.">La API de facturación agota sus conexiones. El Core reactiva las dos Hyphae. Esta vez PostgreSQL detecta que falta un índice. Validación lo prueba en un entorno aislado.</p>
+   <div class="example"><b>GET /invoices</b><span data-en="2 Hyphae reused · 0 created">2 Hyphae reutilizadas · 0 nuevas</span></div>
+   <div class="actions"><a class="primary" data-en="Simulate this alert" id="tryAgain" href="#simulador">Simular esta alerta</a></div>
+  </div>
+ </section>
  <section id="simulador">
   <div class="words">
    <div class="kicker" data-en="Interactive simulation">Simulación interactiva</div>
    <h2 data-en="Test the network">Prueba la red</h2>
-   <label for="scenario" data-en="Choose an incident">Elige una incidencia</label>
+   <div class="simLabel"><label for="scenario" data-en="Choose an incident">Elige una incidencia</label>
+    <button id="openRegistry" aria-haspopup="dialog"><span data-en="Registry">Registro</span> <b id="total">0</b></button></div>
    <select id="scenario">
     <option value="sql" data-en="Orders API · Saturated connection pool">API de pedidos · Pool saturado</option>
+    <option value="invoice" data-en="Billing · Slow queries">Facturación · Consultas lentas</option>
     <option value="redis" data-en="Catalog · Cache misses">Catálogo · Fallos de caché</option>
     <option value="cpu" data-en="Worker · CPU throttling">Worker · Límite de CPU</option>
    </select>
@@ -107,6 +118,14 @@
   </div>
  </section>
 </main>
+<dialog id="registry" aria-labelledby="registryTitle">
+ <button class="dismiss" id="closeRegistry" aria-label="Cerrar">×</button>
+ <div class="kicker" data-en="Core  /  Registry">Core  /  Registro</div>
+ <h2 id="registryTitle" data-en="Available Hyphae">Hyphae disponibles</h2>
+ <p id="regMessage"></p>
+ <ul id="shelf"></ul>
+ <button id="clearRegistry" data-en="Clear demo registry">Vaciar registro de la demo</button>
+</dialog>
 <dialog id="inspector" aria-labelledby="job"><button class="dismiss" aria-label="Cerrar">×</button><div class="kicker" id="status"></div><h2 id="job"></h2>
 <p id="goal"></p><div id="connectors"></div><div class="example"><b data-en="Findings">Hallazgo</b><span id="finding"></span></div></dialog>
 <nav class="rail" aria-label="Secciones"></nav>
